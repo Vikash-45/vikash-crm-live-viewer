@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vikash CRM — Live List</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#eef4fb;color:#0f172a}
+  .wrap{max-width:880px;margin:0 auto;padding:16px 14px 48px}
+  .head{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+  .logo{width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,#2563eb,#4f46e5);display:inline-flex;align-items:center;justify-content:center;color:#fff;font-weight:800;flex-shrink:0}
+  .title{font-weight:800;font-size:18px;line-height:1.2}
+  .meta{font-size:12px;color:#64748b}
+  .live-dot{display:inline-block;width:8px;height:8px;border-radius:999px;background:#22c55e;margin-right:5px;box-shadow:0 0 0 3px rgba(34,197,94,.18)}
+  .bar{display:flex;gap:8px;margin:10px 0 14px;flex-wrap:wrap}
+  .search{flex:1;min-width:180px;padding:10px 12px;border-radius:12px;border:1px solid #dbeafe;background:#fff;font-size:14px;outline:none}
+  .count{align-self:center;font-size:12px;color:#64748b}
+  .list{display:flex;flex-direction:column;gap:8px}
+  .card{background:#fff;border:1px solid #e8eef5;border-radius:14px;padding:12px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 1px 6px rgba(15,23,42,.05)}
+  .num{font-size:12px;color:#94a3b8;font-weight:700;min-width:22px}
+  .ava{width:36px;height:36px;border-radius:10px;background:#eff6ff;color:#2563eb;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;flex-shrink:0}
+  .mid{min-width:0;flex:1}
+  .nm{font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mb{color:#1d6fe0;font-weight:700;text-decoration:none;font-size:14px}
+  .st{background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap}
+  .empty{background:#fff;border:1px dashed #cbd5e1;border-radius:14px;padding:22px;text-align:center;color:#64748b;font-size:14px}
+  .foot{font-size:11px;color:#94a3b8;margin-top:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <span class="logo">VK</span>
+    <div>
+      <div class="title" id="nm">Loading…</div>
+      <div class="meta" id="mt"><span class="live-dot"></span>Property By Vikash • Live List</div>
+    </div>
+  </div>
+  <div class="bar">
+    <input class="search" id="q" type="text" placeholder="Search name or number…">
+    <span class="count" id="ct"></span>
+  </div>
+  <div class="list" id="list"></div>
+  <p class="foot" id="ft"></p>
+</div>
+<script>
+(function(){
+  var FIREBASE_DB = 'https://vikash-crm-live-default-rtdb.firebaseio.com';
+  var token = new URLSearchParams(location.search).get('live') || '';
+  var nameEl = document.getElementById('nm'), metaEl = document.getElementById('mt'),
+      listEl = document.getElementById('list'), countEl = document.getElementById('ct'),
+      footEl = document.getElementById('ft'), qEl = document.getElementById('q');
+  function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  if (!token) { nameEl.textContent = 'Link incomplete hai'; listEl.innerHTML = '<div class="empty">Poora link open kijiye (owner se sahi link mangiye).</div>'; return; }
+  var last = '';
+  async function render() {
+    try {
+      var res = await fetch(FIREBASE_DB + '/lists/' + encodeURIComponent(token) + '.json', { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      var data = await res.json();
+      if (!data || data.public !== true) {
+        nameEl.textContent = 'Link band ho gaya hai';
+        listEl.innerHTML = '<div class="empty">Is list ka hosting band kar diya gaya hai. Naya link owner se mangiye.</div>';
+        countEl.textContent = ''; footEl.textContent = '';
+        return;
+      }
+      var json = JSON.stringify(data);
+      if (json === last) return;
+      last = json;
+      var q = (qEl.value || '').trim().toLowerCase();
+      var contacts = Array.isArray(data.contacts) ? data.contacts : [];
+      var shown = contacts.filter(function(c){
+        if (!q) return true;
+        return String(c.name||'').toLowerCase().includes(q) || String(c.mobile||'').includes(q);
+      });
+      nameEl.textContent = data.name || 'List';
+      metaEl.innerHTML = '<span class="live-dot"></span>Property By Vikash • Live List • ' + contacts.length + ' contacts';
+      countEl.textContent = shown.length + ' shown';
+      footEl.textContent = 'Updated: ' + (data.updatedAt ? new Date(data.updatedAt).toLocaleString('en-IN') : '—') + ' • Auto-refresh on';
+      listEl.innerHTML = shown.length ? shown.map(function(c,i){
+        return '<div class="card"><span class="num">#' + (i+1) + '</span>' +
+          '<span class="ava">' + esc(String(c.name||'C').trim().slice(0,2).toUpperCase()) + '</span>' +
+          '<div class="mid"><div class="nm">' + esc(c.name||'Client (MVP)') + '</div>' +
+          '<a class="mb" href="tel:' + esc(c.mobile||'') + '">' + esc(c.mobile||'') + '</a></div>' +
+          (c.status ? '<span class="st">' + esc(c.status) + '</span>' : '') + '</div>';
+      }).join('') : '<div class="empty">No contacts found.</div>';
+    } catch (e) {
+      nameEl.textContent = 'Link load nahi hua';
+      listEl.innerHTML = '<div class="empty">Network error — internet check karke dobara kholiye.</div>';
+    }
+  }
+  if (qEl) qEl.addEventListener('input', function(){ last=''; render(); });
+  render();
+  setInterval(render, 8000);
+})();
+</script>
+</body>
+</html>
