@@ -24,6 +24,8 @@
   .nm{font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .mb{color:#1d6fe0;font-weight:700;text-decoration:none;font-size:14px}
   .st{background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap}
+  .band{background:#bfdbfe;border:1px solid #93c5fd;color:#0f172a;font-weight:800;text-align:center;border-radius:10px;padding:7px 10px;font-size:13px}
+  .note{font-size:12px;color:#475569;margin-top:2px;word-break:break-word;line-height:1.45}
   .empty{background:#fff;border:1px dashed #cbd5e1;border-radius:14px;padding:22px;text-align:center;color:#64748b;font-size:14px}
   .foot{font-size:11px;color:#94a3b8;margin-top:18px}
 </style>
@@ -72,19 +74,43 @@
       var contacts = Array.isArray(data.contacts) ? data.contacts : [];
       var shown = contacts.filter(function(c){
         if (!q) return true;
-        return String(c.name||'').toLowerCase().includes(q) || String(c.mobile||'').includes(q);
+        return String(c.name||'').toLowerCase().includes(q) || String(c.mobile||'').includes(q) || String(c.note||'').toLowerCase().includes(q);
       });
+      // Group by Added Date (ascending, undated last) with blue bands — same
+      // style as the app's list PDF. Numbering is sequential in this order.
+      var sorted = shown.map(function(c,i){ return {c:c, i:i}; }).sort(function(a,b){
+        var da = a.c.addedAt || '', db = b.c.addedAt || '';
+        if (da && !db) return -1;
+        if (!da && db) return 1;
+        if (da !== db) return da < db ? -1 : 1;
+        return a.i - b.i;
+      }).map(function(x){ return x.c; });
+      function fmtBand(ymd){
+        if (!ymd) return 'No Added Date';
+        var p = String(ymd).split('-').map(Number);
+        if (p.length !== 3 || !p[0]) return String(ymd);
+        return new Date(p[0], p[1]-1, p[2]).toLocaleDateString('en-IN', {day:'numeric', month:'long', year:'numeric'});
+      }
       nameEl.textContent = data.name || 'List';
       metaEl.innerHTML = '<span class="live-dot"></span>Property By Vikash • Live List • ' + contacts.length + ' contacts';
       countEl.textContent = shown.length + ' shown';
       footEl.textContent = 'Updated: ' + (data.updatedAt ? new Date(data.updatedAt).toLocaleString('en-IN') : '—') + ' • Auto-refresh on';
-      listEl.innerHTML = shown.length ? shown.map(function(c,i){
-        return '<div class="card"><span class="num">#' + (i+1) + '</span>' +
-          '<span class="ava">' + esc(String(c.name||'C').trim().slice(0,2).toUpperCase()) + '</span>' +
-          '<div class="mid"><div class="nm">' + esc(c.name||'Client (MVP)') + '</div>' +
-          '<a class="mb" href="tel:' + esc(c.mobile||'') + '">' + esc(c.mobile||'') + '</a></div>' +
-          (c.status ? '<span class="st">' + esc(c.status) + '</span>' : '') + '</div>';
-      }).join('') : '<div class="empty">No contacts found.</div>';
+      if (!shown.length) {
+        listEl.innerHTML = '<div class="empty">No contacts found.</div>';
+      } else {
+        var html = '', lastDate = null;
+        sorted.forEach(function(c, i){
+          var dkey = c.addedAt || '';
+          if (dkey !== lastDate) { html += '<div class="band">' + esc(fmtBand(dkey)) + '</div>'; lastDate = dkey; }
+          html += '<div class="card"><span class="num">#' + (i+1) + '</span>' +
+            '<span class="ava">' + esc(String(c.name||'C').trim().slice(0,2).toUpperCase()) + '</span>' +
+            '<div class="mid"><div class="nm">' + esc(c.name||'Client (MVP)') + '</div>' +
+            '<a class="mb" href="tel:' + esc(c.mobile||'') + '">' + esc(c.mobile||'') + '</a>' +
+            (c.note ? '<div class="note">' + esc(c.note) + '</div>' : '') + '</div>' +
+            (c.status ? '<span class="st">' + esc(c.status) + '</span>' : '') + '</div>';
+        });
+        listEl.innerHTML = html;
+      }
     } catch (e) {
       nameEl.textContent = 'Link load nahi hua';
       listEl.innerHTML = '<div class="empty">Network error — internet check karke dobara kholiye.</div>';
