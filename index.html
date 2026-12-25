@@ -76,12 +76,13 @@
         if (!q) return true;
         return String(c.name||'').toLowerCase().includes(q) || String(c.mobile||'').includes(q) || String(c.note||'').toLowerCase().includes(q);
       });
-      // Group by Added Date (ascending, undated last) with blue bands — same
-      // style as the app's list PDF. Numbering is sequential in this order.
+      // Group by Added Date with blue bands — same style/order as the app's
+      // list PDF: undated FIRST at the top, then dates ascending (today
+      // last). Numbering is sequential in this order.
       var sorted = shown.map(function(c,i){ return {c:c, i:i}; }).sort(function(a,b){
         var da = a.c.addedAt || '', db = b.c.addedAt || '';
-        if (da && !db) return -1;
-        if (!da && db) return 1;
+        if (!da && db) return -1;
+        if (da && !db) return 1;
         if (da !== db) return da < db ? -1 : 1;
         return a.i - b.i;
       }).map(function(x){ return x.c; });
